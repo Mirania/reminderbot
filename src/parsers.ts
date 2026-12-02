@@ -21,12 +21,12 @@ export type RelativeTime = {
 
 export type AbsoluteTime = {
     valid: false,
-    isSecondArgInputted: boolean,
+    argsUsed: number,
     isRelativeTimeExtensionTooShort: boolean
 } | {
     valid: true, 
     date: moment.Moment, 
-    isSecondArgInputted: boolean,
+    argsUsed: number,
     isRelativeTimeExtensionTooShort: boolean
 };
 
@@ -77,34 +77,72 @@ export function parseRelativeTime(start: moment.Moment, relativeTime: string, tz
     return { valid: true, date, timeValues: normalizedTimeValues };
 }
 
-export function parseAbsoluteTime(dateOrTimeArg: string, timeArg: string | undefined, now: moment.Moment, tz: string): AbsoluteTime {
-    const { converted, isSecondArgInputted, isRelativeTimeExtensionTooShort } = convertAbsoluteTimeRawInput(dateOrTimeArg, timeArg, now, tz);
+export function parseAbsoluteTime(args: string[], now: moment.Moment, tz: string): AbsoluteTime {
+    const { converted, argsUsed, isRelativeTimeExtensionTooShort } = convertAbsoluteTimeRawInput(args, now, tz);
 
     if (!/[\d]{2}\/[\d]{2}\/[\d]{4} [\d]{2}:[\d]{2}/g.test(converted)) {
-        return { valid: false, isSecondArgInputted, isRelativeTimeExtensionTooShort };
+        return { valid: false, argsUsed, isRelativeTimeExtensionTooShort };
     }
 
     const date = moment.tz(converted, "DD/MM/YYYY HH:mm", tz);
 
-    return { valid: true, date, isSecondArgInputted, isRelativeTimeExtensionTooShort };
+    return { valid: true, date, argsUsed, isRelativeTimeExtensionTooShort };
 }
 
-function convertAbsoluteTimeRawInput(dateOrTimeArg: string, timeArg: string | undefined, now: moment.Moment, tz: string): 
-        { converted: string, isSecondArgInputted: boolean, isRelativeTimeExtensionTooShort: boolean } {
+function convertAbsoluteTimeRawInput(args: string[], now: moment.Moment, tz: string): 
+        { converted: string, argsUsed: number, isRelativeTimeExtensionTooShort: boolean } {
 
-    let convertedDate = "invalid", convertedTime = "invalid", isSecondArgInputted = true, isRelativeTimeExtensionTooShort = false;
+    let convertedDate = "invalid", convertedTime = "invalid", argIndex = 0, isRelativeTimeExtensionTooShort = false;
 
+    const monthAndDaySeparatelyRegex = { test: (args: string[]) => /^[A-Za-z']+$/.test(args[argIndex]) && /^\d+(st|nd|rd|th)$/i.test(args[argIndex + 1]) };
     const monthOrWeekdayRegex = /^[A-Za-z']+([-+][-+\dA-Za-z]+)?$/;
     const shortDateRegex = /^([\d]{1,2})\/([\d]{1,2})$/;
     const longDateRegex = /^([\d]{1,2})\/([\d]{1,2})\/([\d]{2}|[\d]{4})$/;
     const shortTimeRegex = /^[\d]{1,2}[hH]?$/;
     const longTimeRegex = /^([\d]{1,2}):([\d]{2})$/;
 
-    // the first arg is certainly part of the absolute time definition, and it may be a date or a time
-    if (monthOrWeekdayRegex.test(dateOrTimeArg)) {
+    // start by checking if the current arg represents a date
+    if (monthAndDaySeparatelyRegex.test(args)) {
+        // referring to a month and day separately, optionally a year too
+        // example: dec 20th, jan 1st 2027
+        let month = -1;
+        // start by parsing the absolute part
+        switch (args[argIndex].toLowerCase()) {
+            // day 1 of some month
+            case "january": case "jan": month = 0; break;
+            case "february": case "feb": month = 1; break;
+            case "march": case "mar": month = 2; break;
+            case "april": case "apr": month = 3; break;
+            case "may": month = 4; break;
+            case "june": case "jun": month = 5; break;
+            case "july": case "jul": month = 6; break;
+            case "august": case "aug": month = 7; break;
+            case "september": case "sep": case "sept": month = 8; break;
+            case "october": case "oct": month = 9; break;
+            case "november": case "nov": month = 10; break;
+            case "december": case "dec": month = 11; break;
+            // default -> date stays invalid
+        }
+        if (month !== -1) {
+            const day = Number(args[argIndex + 1].replace(/st|nd|rd|th/i, ""));
+            let date = moment(now).set("month", month).set("date", day);
+            // optionally we have a year too
+            if (/^\d+$/.test(args[argIndex + 2]) && args[argIndex + 2].startsWith("20")) {
+                const year = Number(args[argIndex + 2]);
+                date = date.set("year", year);
+                argIndex += 3;
+            } else {
+                date = (now.month() > month || (now.month() === month && now.date() >= day)) ? date.add(1, "year") : date;
+                argIndex += 2;
+            }
+            convertedDate = date.format("DD/MM/YYYY");
+        } else {
+            argIndex += 2;
+        }
+    } else if (monthOrWeekdayRegex.test(args[argIndex])) {
         // referring to a month or weekday by name. optionally also adding a relative time at the end >= 1d. units < 1d will be dropped.
         // example: sun, dec, tue+2d, thu+2w1d
-        const [absolutePart, ...relativePart] = dateOrTimeArg.split(/(?=[-+])/);
+        const [absolutePart, ...relativePart] = args[argIndex].split(/(?=[-+])/);
         let result: moment.Moment;
         // start by parsing the absolute part
         switch (absolutePart.toLowerCase()) {
@@ -147,58 +185,63 @@ function convertAbsoluteTimeRawInput(dateOrTimeArg: string, timeArg: string | un
         if (result) {
             convertedDate = result.format("DD/MM/YYYY");
         }
-    } else if (shortDateRegex.test(dateOrTimeArg)) {
+        argIndex++;
+    } else if (shortDateRegex.test(args[argIndex])) {
         // this is a date. year is missing so we assume this is in the near future (this year or the next)
         // example: 06/06 or 2/7
-        const match = dateOrTimeArg.match(shortDateRegex);
+        const match = args[argIndex].match(shortDateRegex);
         const day = Number(match[1]), month = Number(match[2]);
         const year = (month > now.month() + 1 || (month === now.month() + 1 && day > now.date())) ? now.year() : now.year() + 1;
         convertedDate = `${zeroPad(day)}/${zeroPad(month)}/${yearPad(year)}`;
-    } else if (longDateRegex.test(dateOrTimeArg)) {
+        argIndex++;
+    } else if (longDateRegex.test(args[argIndex])) {
         // this is a date
         // example: 04/06/2025 or 7/6/2025 or 02/1/25
-        const match = dateOrTimeArg.match(longDateRegex);
+        const match = args[argIndex].match(longDateRegex);
         convertedDate = `${zeroPad(match[1])}/${zeroPad(match[2])}/${yearPad(match[3])}`;
-    } else if (shortTimeRegex.test(dateOrTimeArg)) {
+        argIndex++;
+    } else if (shortTimeRegex.test(args[argIndex])) {
         // this is a time. date is missing so we assume this is in the near future (today or tomorrow)
         // example: 21 or 21h
-        const hour = Number(dateOrTimeArg.toLowerCase().endsWith("h") ? dateOrTimeArg.substring(0, dateOrTimeArg.length - 1) : dateOrTimeArg);
+        const hour = Number(args[argIndex].toLowerCase().endsWith("h") ? args[argIndex].substring(0, args[argIndex].length - 1) : args[argIndex]);
         const date = now.hour() >= hour ? moment(now).add(1, "day") : now;
         convertedDate = date.format("DD/MM/YYYY");
-        convertedTime = `${zeroPad(dateOrTimeArg)}:00`;
-    } else if (longTimeRegex.test(dateOrTimeArg)) {
+        convertedTime = `${zeroPad(args[argIndex])}:00`;
+        argIndex++;
+    } else if (longTimeRegex.test(args[argIndex])) {
         // this is a time. date is missing so we assume this is in the near future (today or tomorrow)
         // 04:00 or 7:15
-        const match = dateOrTimeArg.match(longTimeRegex);
+        const match = args[argIndex].match(longTimeRegex);
         const hour = Number(match[1]), minute = Number(match[2]);
         const date = (now.hour() > hour || (now.hour() === hour && now.minute() >= minute)) ? moment(now).add(1, "day") : now;
         convertedDate = date.format("DD/MM/YYYY");
         convertedTime = `${zeroPad(hour)}:${zeroPad(minute)}`;
+        argIndex++;
     }
 
-    // the second arg might not be part of the absolute time definition; if it is, it may only be a time
-
+    // now check if the current arg represents a time
     if (convertedTime !== "invalid") {
-        // first arg already successfully parsed as a time, no need to check second arg
-        isSecondArgInputted = false;
-    } else if (shortTimeRegex.test(timeArg)) {
+        // args already successfully parsed as a time, no need to check more args
+        // nothing to do
+    } else if (shortTimeRegex.test(args[argIndex])) {
         // this is a time
         // 8 or 8h or 14h
-        const time = timeArg.toLowerCase().endsWith("h") ? timeArg.substring(0, timeArg.length - 1) : timeArg;
+        const time = args[argIndex].toLowerCase().endsWith("h") ? args[argIndex].substring(0, args[argIndex].length - 1) : args[argIndex];
         convertedTime = `${zeroPad(time)}:00`;
-    } else if (longTimeRegex.test(timeArg)) {
+        argIndex++;
+    } else if (longTimeRegex.test(args[argIndex])) {
         // this is a time
         // 04:00 or 7:15
-        const match = timeArg.match(longTimeRegex);
+        const match = args[argIndex].match(longTimeRegex);
         convertedTime = `${zeroPad(match[1])}:${zeroPad(match[2])}`;
+        argIndex++;
     } else {
         // no second arg supplied
         convertedTime = "06:00";
-        isSecondArgInputted = false;
     }
 
-    utils.log(`Converted date = ${convertedDate}, converted time = ${convertedTime}, secong arg inputted? = ${isSecondArgInputted}`);
-    return { converted: `${convertedDate} ${convertedTime}`, isSecondArgInputted: isSecondArgInputted, isRelativeTimeExtensionTooShort };
+    utils.log(`Converted date = ${convertedDate}, converted time = ${convertedTime}, args used? = ${Math.max(1, argIndex) }`);
+    return { converted: `${convertedDate} ${convertedTime}`, argsUsed: Math.max(1, argIndex), isRelativeTimeExtensionTooShort };
 }
 
 // weekdays 0-6

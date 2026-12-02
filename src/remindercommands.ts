@@ -469,10 +469,13 @@ export async function silence(message: discord.Message, args: string[]): Promise
     if (!parsedDate.valid) {
         if (isRelativeTime(parsedDate)) {
             await utils.send(message, `The time \`${args[0]}\` seems to be invalid. Try something like:\n${usage}`, bot);
-        } else if (parsedDate.isRelativeTimeExtensionTooShort) {
-            await utils.send(message, `The relative time extension in \`${args[0]}${parsedDate.isSecondArgInputted ? " " + args[1] : ""}\` must not use units smaller than a day!`, bot);
         } else {
-            await utils.send(message, `The time \`${args[0]}${parsedDate.isSecondArgInputted ? " " + args[1] : ""}\` seems to be invalid. Try something like:\n${usage}`, bot);
+            const argsUsed = args.slice(0, parsedDate.argsUsed).join(" ");
+            if (parsedDate.isRelativeTimeExtensionTooShort) {
+                await utils.send(message, `The relative time extension in \`${argsUsed}\` must not use units smaller than a day!`, bot);
+            } else {
+                await utils.send(message, `The time \`${argsUsed}\` seems to be invalid. Try something like:\n${usage}`, bot);
+            }
         }
         return;
     }
@@ -491,14 +494,14 @@ function inferAndParseTime(args: string[]): RelativeTime | AbsoluteTime {
         if (args[0] === "in") {
             return parseRelativeTime(now, args[1], data.getTimezone());
         } else if (args[0] === "at") {
-            return parseAbsoluteTime(args[1], args[2], now, data.getTimezone());
+            return parseAbsoluteTime(args.slice(1), now, data.getTimezone());
         } else if (args[0] != null && args[0] !== "") {
             if (relativeTimeRegex.test(args[0])) {
                 utils.log(`Based on '${args[0]}', assuming this is a relative time.`);
                 return parseRelativeTime(now, args[0], data.getTimezone());
             } else {
                 utils.log(`Based on '${args[0]}', assuming this is an absolute time.`);
-                return parseAbsoluteTime(args[0], args[1], now, data.getTimezone());
+                return parseAbsoluteTime(args.slice(1), now, data.getTimezone());
             }
         } else {
             utils.log(`Based on '${args[0]}', I could not infer the type of reminder at all.`);
@@ -648,17 +651,18 @@ async function buildAbsoluteTimeReminder(message: discord.Message, args: string[
 
     const isPeriodic = settings.periodicity != null;
     const now = moment().tz(data.getTimezone()), nowUtc = moment(now).utc().valueOf();
-    const parsedDate = parseAbsoluteTime(args[0], args[1], now, data.getTimezone());
+    const parsedDate = parseAbsoluteTime(args, now, data.getTimezone());
     const parsedTimes = (isPeriodic && settings.times) ? parseInt(settings.times) : null;
     const parsedPeriodicity = isPeriodic ? parseRelativeTime(now, settings.periodicity, data.getTimezone()) : null;
 
     utils.log(`Times = ${parsedTimes}, periodicity = ${parsedPeriodicity}`);
 
     if (!parsedDate.valid) {
+        const argsUsed = args.slice(0, parsedDate.argsUsed).join(" ");
         if (parsedDate.isRelativeTimeExtensionTooShort) {
-            await utils.send(message, `The relative time extension in \`${args[0]}${parsedDate.isSecondArgInputted ? " " + args[1] : ""}\` must not use units smaller than a day!`, bot);
+            await utils.send(message, `The relative time extension in \`${argsUsed}\` must not use units smaller than a day!`, bot);
         } else {
-            await utils.send(message, `The time \`${args[0]}${parsedDate.isSecondArgInputted ? " " + args[1] : ""}\` seems to be invalid. Try something like:\n${usage}`, bot);
+            await utils.send(message, `The time \`${argsUsed}\` seems to be invalid. Try something like:\n${usage}`, bot);
         }
         return;
     }
@@ -674,7 +678,7 @@ async function buildAbsoluteTimeReminder(message: discord.Message, args: string[
     }
 
     const dateUtc = moment(parsedDate.date).utc().valueOf();
-    const text = args.slice(parsedDate.isSecondArgInputted ? 2 : 1).join(" ");
+    const text = args.slice(parsedDate.argsUsed).join(" ");
 
     if (text.length > data.maxReminderLength()) {
         await utils.send(message, `That message is way too long, \`${text.length}\` characters is more than the maximum of ${data.maxReminderLength()}!`, bot);
