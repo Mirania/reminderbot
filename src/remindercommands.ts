@@ -2,7 +2,7 @@ import * as discord from 'discord.js';
 import * as utils from './utils';
 import * as data from './data';
 import moment = require("moment-timezone");
-import { loginTimestamp, self } from '.';
+import { loginTimestamp, processId, self } from '.';
 import { getBatteryHistory, getBatteryStatus } from './battery';
 import { AbsoluteTime, isRelativeTime, parseAbsoluteTime, parseRelativeTime, RelativeTime, isRelativeTimeInputString } from './parsers';
 import { nextReminderCheck } from './handler';
@@ -26,6 +26,7 @@ export function help(message: discord.Message, args: string[]): void {
             .addField(cmds("check"), "Immediately run a check for reminders to announce.")
             .addField(cmds("load"), "Immediately reload all data from the database.")
             .addField(cmds("save"), "Immediately save all data to the database.")
+            .addField(cmds("sleep"), "Make a bot instance pause work without shutting down.")
             .addField(cmds("channel"), "Set which channel pings should be sent in (empty = mirror the reminder's channel).")
             .addField(cmds("backup"), "Generate a backup of current memory.")
             .addField(cmds("invite"), "Generate an invite link.")
@@ -64,10 +65,12 @@ export function uptime(message: discord.Message): void {
     const pingMs = now.utc().valueOf() - message.createdTimestamp;
     const uptime = utils.getRelativeTimeString(loginTimestamp(), now, true);
     const nextCheck = utils.getRelativeTimeString(now, nextReminderCheck(), true);
+    const id = processId();
 
     const response = `:clock2: This message took \`${pingMs}ms\` to receive.\n` +
         `:mag_right: The bot has been up for \`${uptime}\`.\n` +
-        `:books: The next check for reminders is in \`${nextCheck}\`.`;
+        `:books: The next check for reminders is in \`${nextCheck}\`.\n` +
+        `:crystal_ball: The bot's personal id is \`${id}\`.`;
 
     utils.send(message, response, self());
 }

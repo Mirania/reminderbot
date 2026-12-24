@@ -15,6 +15,8 @@ const bot = new discord.Client({
     ws: { intents: ["GUILDS", "GUILD_MESSAGES"] }
 });
 let _loginTimestamp: moment.Moment;
+let _sleeping: boolean = false;
+const _processId = utils.randomInt(0, 10000).toString();
 
 main();
 
@@ -47,6 +49,18 @@ async function main() {
 
 export function self(): discord.Client {
     return bot;
+}
+
+export function processId(): string {
+    return _processId;
+}
+
+export function toggleSleep() {
+    _sleeping = !_sleeping;
+}
+
+export function isAsleep() {
+    return _sleeping;
 }
 
 export function loginTimestamp(): moment.Moment {

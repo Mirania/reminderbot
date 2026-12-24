@@ -3,7 +3,7 @@ import * as discord from 'discord.js';
 import * as data from "./data";
 import * as events from "./events";
 import moment = require("moment-timezone");
-import { self } from '.';
+import { isAsleep, processId, self, toggleSleep } from '.';
 import { parseRelativeTime, isRelativeTimeInputString } from './parsers';
 
 export function check(message: discord.Message): void {
@@ -19,6 +19,18 @@ export function load(message: discord.Message): void {
 export function save(message: discord.Message): void {
     data.saveImmediate();
     utils.send(message, "'save' done.", self());
+}
+
+export function sleep(message: discord.Message, args: string[]): void {
+    const id = processId();
+    if (id === args[0]) {
+        toggleSleep();
+        if (isAsleep()) {
+            utils.send(message, `\`${args[0]}\` is now sleeping.`, self());
+        } else {
+            utils.send(message, `\`${args[0]}\` woke up.`, self());
+        }
+    }
 }
 
 export function channel(message: discord.Message, args: string[]): void {

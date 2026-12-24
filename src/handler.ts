@@ -6,6 +6,7 @@ import * as events from './events';
 import * as data from './data';
 import { setInterval } from 'timers';
 import moment = require("moment-timezone");
+import { isAsleep } from '.';
 
 type CommandFunction = (message: discord.Message, args?: string[]) => void | Promise<void>;
 
@@ -21,6 +22,11 @@ export function handleCommand(message: discord.Message): void {
     const args = content?.splice(1, content.length) ?? [];
 
     if (name != null && commandList[name]) {
+        if (isAsleep() && name !== "logs" && name !== "sleep") {
+            utils.log("ignoring command as we're asleep.");
+            return;
+        }
+
         utils.log(`command ['${name}'] args [${args.map(arg => `'${arg}'`).join(", ").replace(/\n/g, "\\n")}]`);
         commandList[name](message, args);
     }
@@ -33,12 +39,22 @@ export function handleEvents(): void {
 }
 
 function announceReminders(): void {
+    if (isAsleep()) {
+        utils.log("ignoring reminders as we're asleep.");
+        return;
+    }
+
     utils.log("periodic 'announceReminders'");
     events.announceReminders();
     _nextReminderCheck = moment().tz(data.getTimezone()).add(reminderEventIntervalMs, "ms");
 }
 
 function checkBattery(): void {
+    if (isAsleep()) {
+        utils.log("ignoring battery as we're asleep.");
+        return;
+    }
+
     utils.log("periodic battery check");
     events.checkBattery();
 }

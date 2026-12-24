@@ -1,6 +1,7 @@
 import * as discord from 'discord.js';
 import moment = require("moment-timezone");
 import * as data from './data';
+import { processId } from '.';
 
 /**
  * Sends a discord message to the channel determined by `context`.
@@ -170,7 +171,7 @@ export function allTimezones(): string[] {
  * Prints a message to the console.
  */
 export function log(text: string, storeInHistory: boolean = true): void {
-    const line = `[${moment().tz(data.getTimezone() ?? data.getSecrets().OWNER_TIMEZONE).format("DD-MM-YYYY HH:mm:ss")}] ${text}`;
+    const line = `[${moment().tz(data.getTimezone() ?? data.getSecrets().OWNER_TIMEZONE).format("DD-MM-YYYY HH:mm:ss")}] [${processId()}] ${text}`;
     console.log(line);
 
     if (storeInHistory) {
@@ -276,4 +277,12 @@ export function chunk(input: string, length: number) {
     }
 
     return chunks;
+}
+
+/**
+ * @param min inclusive
+ * @param max exclusive
+ */
+export function randomInt(min: number, max: number) {
+    return Math.floor(Math.random() * (max - min)) + min;
 }
