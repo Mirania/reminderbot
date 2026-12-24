@@ -492,7 +492,7 @@ export async function info(message: discord.Message, args: string[]): Promise<vo
     } else if (data.getAnnouncedReminderMessage(id) != null) {
         const reminder: data.AnnouncedReminder = data.getAnnouncedReminderMessage(id);
         response = `\\~\\~ Reminder \`${id}\` \\~\\~\n\n`;
-        response += `**:mag_right: Type** — Reminder (already announced :clock2:)\n`;
+        response += `**:mag_right: Type** — Already announced :clock2:\n`;
         if (reminder.meta) {
             response += `**:calendar_spiral: Created** — ${printReminderMetaTime(reminder.meta.when, reminder.meta.tz, now, reminder.meta.origin)}\n`;
         } else {

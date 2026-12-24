@@ -30,7 +30,7 @@ export async function announceReminders(): Promise<void> {
         }
 
         const response = await utils.send(channel, `\`${reminder.id}\` ${utils.mentionRole(data.getSecrets().REMINDER_ROLE)} ${reminder.text}`, bot);
-        const announced = {
+        const announced: data.AnnouncedReminder = {
             id: reminder.id,
             text: reminder.text,
             meta: reminder.meta ? {
@@ -38,7 +38,7 @@ export async function announceReminders(): Promise<void> {
                 announcement: response.url,
                 target: response.createdTimestamp,
                 targetTz: data.getTimezone()
-            } : undefined
+            } : null
         };
         await data.setReminderMessageAsAnnounced(announced);
         (reminder.isPeriodic && (reminder.times == null || reminder.times > 1)) ? renewReminder(reminder) : delete reminders[key];
