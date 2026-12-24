@@ -31,6 +31,8 @@ export function help(message: discord.Message, args: string[]): void {
             .addField(cmds("backup"), "Generate a backup of current memory.")
             .addField(cmds("invite"), "Generate an invite link.")
             .addField(cmds("logs"), "Show the latest application logs.")
+            .addField(cmds("k", "kill"), "Kill the current bot instance and restart it.")
+            .addField(cmds("redeploy"), "Redeploys a bot instance using the latest changes.")
             .addField(cmds("split"), "Split a number proportionally between months.")
             .addField(cmds("conv", "convert"), "Time <-> money conversion.")
             .addField(cmds("drop", "droprate"), "Chance of getting x drops in y kills.");
@@ -47,7 +49,6 @@ export function help(message: discord.Message, args: string[]): void {
             .addField(cmds("b", "battery"), "Check phone battery status.")
             .addField(cmds("s", "silent", "silence"), "Silence low battery warnings for a while.")
             .addField(cmds("e", "exists", "i", "info", "meta"), "Information about a reminder.")
-            .addField(cmds("k", "kill"), "Kill the current bot instance and restart it.")
             .addField(cmds("p", "ping", "u", "uptime"), "Data about the current bot instance.");
     }
 
@@ -416,18 +417,6 @@ export async function battery(message: discord.Message): Promise<void> {
 }
 
 export const b = battery;
-
-export async function kill(message: discord.Message): Promise<void> {
-    const bot = self();
-    try {
-        await utils.send(message, "Restarting...", bot);
-        process.exit(1000);
-    } catch (e) {
-        utils.send(message, `\`\`\`${e}\`\`\``, bot);
-    }
-}
-
-export const k = kill;
 
 export async function timezone(message: discord.Message, args: string[]): Promise<void> {
     const bot = self();

@@ -66,6 +66,28 @@ export function logs(message: discord.Message): void {
     utils.send(message, `\`\`\`\n${logs}\`\`\``, self());
 }
 
+export async function kill(message: discord.Message): Promise<void> {
+    const bot = self();
+    try {
+        await utils.send(message, "Restarting...", bot);
+        process.exit(1000);
+    } catch (e) {
+        utils.send(message, `\`\`\`${e}\`\`\``, bot);
+    }
+}
+
+export const k = kill;
+
+export async function redeploy(message: discord.Message): Promise<void> {
+    const bot = self();
+    try {
+        await utils.send(message, "Redeploying...", bot);
+        process.exit(69);
+    } catch (e) {
+        utils.send(message, `\`\`\`${e}\`\`\``, bot);
+    }
+}
+
 export function split(message: discord.Message, args: string[]): void {
     const bot = self();
     const usage = `${utils.usage("split", "startdate enddate number")}\n` +
