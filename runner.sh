@@ -8,6 +8,6 @@ until npm run main fromSh; do
         tsc
     else
         echo "Bot process has died ... will restart it now."
+        sleep 60
     fi
-    sleep 60
 done
