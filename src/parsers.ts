@@ -31,7 +31,11 @@ export type AbsoluteTime = {
 };
 
 // 1a2b3c123def ...
-export const relativeTimeRegex = /^([-+]?\d+[A-Za-z]+)+$/;
+export function isRelativeTimeInputString(input: string): boolean {
+    return input != null && !dayRegex.test(input) && relativeTimeRegex.test(input);
+}
+const dayRegex = /^\d+(st|nd|rd|th)$/i;
+const relativeTimeRegex = /^([-+]?\d+[A-Za-z]+)+$/;
 
 export function isRelativeTime(time: RelativeTime | AbsoluteTime | null | undefined): time is RelativeTime {
     return time != null && typeof time['isSecondArgInputted'] !== "boolean";
@@ -94,7 +98,7 @@ function convertAbsoluteTimeRawInput(args: string[], now: moment.Moment, tz: str
 
     let convertedDate = "invalid", convertedTime = "invalid", argIndex = 0, isRelativeTimeExtensionTooShort = false;
 
-    const monthAndDaySeparatelyRegex = { test: (args: string[]) => /^[A-Za-z']+$/.test(args[argIndex]) && /^\d+(st|nd|rd|th)$/i.test(args[argIndex + 1]) };
+    const monthAndDaySeparatelyRegex = { test: (args: string[]) => (/^[A-Za-z']+$/.test(args[argIndex]) && dayRegex.test(args[argIndex + 1])) };
     const monthOrWeekdayRegex = /^[A-Za-z']+([-+][-+\dA-Za-z]+)?$/;
     const shortDateRegex = /^([\d]{1,2})\/([\d]{1,2})$/;
     const longDateRegex = /^([\d]{1,2})\/([\d]{1,2})\/([\d]{2}|[\d]{4})$/;
@@ -102,43 +106,45 @@ function convertAbsoluteTimeRawInput(args: string[], now: moment.Moment, tz: str
     const longTimeRegex = /^([\d]{1,2}):([\d]{2})$/;
 
     // start by checking if the current arg represents a date
-    if (monthAndDaySeparatelyRegex.test(args)) {
-        // referring to a month and day separately, optionally a year too
-        // example: dec 20th, jan 1st 2027
-        let month = -1;
-        // start by parsing the absolute part
-        switch (args[argIndex].toLowerCase()) {
-            // day 1 of some month
-            case "january": case "jan": month = 0; break;
-            case "february": case "feb": month = 1; break;
-            case "march": case "mar": month = 2; break;
-            case "april": case "apr": month = 3; break;
-            case "may": month = 4; break;
-            case "june": case "jun": month = 5; break;
-            case "july": case "jul": month = 6; break;
-            case "august": case "aug": month = 7; break;
-            case "september": case "sep": case "sept": month = 8; break;
-            case "october": case "oct": month = 9; break;
-            case "november": case "nov": month = 10; break;
-            case "december": case "dec": month = 11; break;
-            // default -> date stays invalid
+    if (dayRegex.test(args[argIndex])) {
+        // referring to a day separately, optionally with a month and year too
+        // example: 1st, 1st jan, 1st jan 2027
+        let day = Number(args[argIndex].replace(/st|nd|rd|th/i, "")), month = -1, year = -1;
+        // maybe a valid month was supplied?
+        if (args[argIndex + 1]) {
+            month = getMonthIndexByName(args[argIndex + 1]);
         }
-        if (month !== -1) {
-            const day = Number(args[argIndex + 1].replace(/st|nd|rd|th/i, ""));
-            let date = moment(now).set("month", month).set("date", day);
-            // optionally we have a year too
-            if (/^\d+$/.test(args[argIndex + 2]) && args[argIndex + 2].startsWith("20")) {
-                const year = Number(args[argIndex + 2]);
-                date = date.set("year", year);
-                argIndex += 3;
-            } else {
-                date = (now.month() > month || (now.month() === month && now.date() >= day)) ? date.add(1, "year") : date;
-                argIndex += 2;
-            }
-            convertedDate = date.format("DD/MM/YYYY");
+        // maybe a valid year was supplied?
+        if (month !== -1 && /^\d+$/.test(args[argIndex + 2]) && args[argIndex + 2].startsWith("20")) {
+            year = Number(args[argIndex + 2]);
+        }
+        // in case months/year were not supplied, we have to make assumptions
+        let date = moment(now).set("date", day).set("month", month !== -1 ? month : now.month()).set("year", year !== -1 ? year : now.year());
+        if (month === -1 && date.year() <= now.year() && date.month() <= now.month() && date.date() <= now.date()) {
+            date = date.add(1, "month");
+        }
+        if (year === -1 && date.year() <= now.year() && (date.month() < now.month() || (date.month() === now.month() && date.date() <= now.date()))) {
+            date = date.add(1, "year");
+        }
+        convertedDate = date.format("DD/MM/YYYY");
+        argIndex += 1 + (month !== -1 ? 1 : 0) + (year !== -1 ? 1 : 0);
+    } else if (monthAndDaySeparatelyRegex.test(args) && getMonthIndexByName(args[argIndex]) !== -1) {
+        // referring to a month and day separately, optionally with a year too
+        // example: dec 20th, dec 20th 2027
+        // we only enter this branch if the month would be valid, otherwise we block something like '.r tm 20th century fox'
+        const month = getMonthIndexByName(args[argIndex]);
+        const day = Number(args[argIndex + 1].replace(/st|nd|rd|th/i, ""));
+        let date = moment(now).set("month", month).set("date", day);
+        // optionally we have a year too
+        if (/^\d+$/.test(args[argIndex + 2]) && args[argIndex + 2].startsWith("20")) {
+            const year = Number(args[argIndex + 2]);
+            date = date.set("year", year);
+            argIndex += 3;
         } else {
+            date = (now.month() > month || (now.month() === month && now.date() >= day)) ? date.add(1, "year") : date;
             argIndex += 2;
         }
+        convertedDate = date.format("DD/MM/YYYY");
     } else if (monthOrWeekdayRegex.test(args[argIndex])) {
         // referring to a month or weekday by name. optionally also adding a relative time at the end >= 1d. units < 1d will be dropped.
         // example: sun, dec, tue+2d, thu+2w1d
@@ -242,6 +248,24 @@ function convertAbsoluteTimeRawInput(args: string[], now: moment.Moment, tz: str
 
     utils.log(`Converted date = ${convertedDate}, converted time = ${convertedTime}, args used? = ${Math.max(1, argIndex) }`);
     return { converted: `${convertedDate} ${convertedTime}`, argsUsed: Math.max(1, argIndex), isRelativeTimeExtensionTooShort };
+}
+
+function getMonthIndexByName(name: string) {
+    switch (name.toLowerCase()) {
+        case "january": case "jan": return 0;
+        case "february": case "feb": return 1;
+        case "march": case "mar": return 2;
+        case "april": case "apr": return 3;
+        case "may": return 4;
+        case "june": case "jun": return 5;
+        case "july": case "jul": return 6;
+        case "august": case "aug": return 7;
+        case "september": case "sep": case "sept": return 8;
+        case "october": case "oct": return 9;
+        case "november": case "nov": return 10;
+        case "december": case "dec": return 11;
+        default: return -1;
+    }
 }
 
 // weekdays 0-6

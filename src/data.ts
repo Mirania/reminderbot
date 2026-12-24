@@ -1,20 +1,36 @@
 import * as db from './firebase-module';
 import * as rot from './rotcrypt';
 
-export type Reminder = {
-    isPeriodic: boolean, // periodic? if yes, should renew once announced
+export type AnnouncedReminder = {
+    id: number, // unique id of the reminder
     text: string, // reminder message
+    meta?: {
+        origin: string, // the user message that originated this reminder
+        when: number, // unix time (ms) of reminder creation
+        tz: string // timezone used for reminder creation
+        announcement: string // the announcement message by the bot
+        target: number,// unix time (ms) of reminder announcement
+        targetTz: string  // timezone used for reminder announcement
+    }
+};
+
+export type Reminder = {
+    id: number, // unique id of the reminder
+    text: string, // reminder message
+    isPeriodic: boolean, // periodic? if yes, should renew once announced
     timestamp: number, // unix time (ms) of target date
     authorId: string, // user to be pinged
     channelId: string, // destination channel
-    id: number,
-    times?: number; // limits the renewal of periodic reminders
+    times?: number, // limits the renewal of periodic reminders
     rawTime?: string, // used for periodic reminders
     timeValues?: { [unit: string]: number }, // used to renew a periodic reminder
-    debug: string // debug string for easier reading when looking at the database
+    debug: string, // debug string for easier reading when looking at the database
+    meta?: {
+        origin: string, // the user message that originated this reminder
+        when: number, // unix time (ms) of reminder creation
+        tz: string // timezone used for reminder creation
+    }
 };
-
-export type IdAndMessagePair = { id: number, message: string };
 
 export type Secrets = {
     readonly COMMAND_PREFIX: string;
@@ -28,11 +44,11 @@ export type Secrets = {
 };
 
 let reminders: { [key: string]: Reminder } = {};
-let latestReminders: IdAndMessagePair[] = [];
+let latestReminders: AnnouncedReminder[] = [];
 let secrets: Secrets;
 
 let latestId: number = -1;
-const maxId: number = 5000;
+const maxId: number = 999;
 const maxLatestRemindersLength = 20;
 
 let timezone: string;
@@ -66,7 +82,6 @@ export async function loadImmediate(): Promise<void> {
 
     reminders = await db.get("reminders/") ?? {};
     latestReminders = await db.get("reminderconfig/latest") ?? [];
-    latestId = await db.get("reminderconfig/latestId");
     timezone = await db.get("reminderconfig/timezone") ?? secrets.OWNER_TIMEZONE;
     preferredChannel = await db.get("reminderconfig/channel");
     silenceTimestamp = await db.get("reminderconfig/silence");
@@ -111,7 +126,7 @@ export async function setReminder(reminder: Reminder): Promise<void> {
     reminders[await saveReminder(reminder)] = reminder;
 }
 
-export async function setReminderMessageAsAnnounced(reminder: IdAndMessagePair): Promise<void> {
+export async function setReminderMessageAsAnnounced(reminder: AnnouncedReminder): Promise<void> {
     latestReminders.push(reminder);
     while (latestReminders.length > maxLatestRemindersLength) {
         latestReminders.shift();
@@ -131,14 +146,24 @@ export function getReminderKeyById(id: number | null): string | undefined {
     return undefined;
 }
 
-export function getAnnouncedReminderMessage(id: number | null): IdAndMessagePair | undefined {
-    return id != null ? latestReminders.find(r => r.id === id) : latestReminders[latestReminders.length - 1];
+export function getLatestAnnouncedReminders(): AnnouncedReminder[] {
+    return latestReminders;
 }
 
-export function getUnannouncedReminderMessage(id: number | null): IdAndMessagePair | undefined {
+export function getAnnouncedReminderMessage(id: number | null): AnnouncedReminder | undefined {
+    let found = id != null ? latestReminders.find(r => r.id === id) : latestReminders[latestReminders.length - 1];
+
+    // legacy migration of field 'message' to 'text'
+    if (found) {
+        found.text = found.text ?? (found as any).message;
+    }
+
+    return found;
+}
+
+export function getUnannouncedReminderMessage(id: number | null): Reminder | undefined {
     if (id == null) return undefined;
-    const reminder = Object.values(reminders).find(r => r.id === id);
-    return reminder != null ? {id, message: reminder.text} : undefined;
+    return Object.values(reminders).find(r => r.id === id);
 }
 
 export function mockSecrets(mock: any) {
@@ -186,9 +211,11 @@ export function getLogHistory(): string[] {
 }
 
 export async function generateId(): Promise<number> {
-    const newId = (++latestId) % (maxId + 1);
-    await db.post("reminderconfig/latestId", newId);
-    return newId;
+    do {
+        latestId = (++latestId) % (maxId + 1);
+    } while (getAnnouncedReminderMessage(latestId) != null || getUnannouncedReminderMessage(latestId) != null);
+    await db.post("reminderconfig/latestId", latestId);
+    return latestId;
 }
 
 export function getLatestId(): number {

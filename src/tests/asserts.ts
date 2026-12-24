@@ -268,9 +268,9 @@ assertAbsoluteTime({ valid: true, date: momentFrom("03/10/2025 06:00"), argsUsed
     parseAbsoluteTime(["oct", "3rd"], now, tz));
 assertAbsoluteTime({ valid: true, date: momentFrom("03/10/2025 06:00"), argsUsed: 2, isRelativeTimeExtensionTooShort: false },
     parseAbsoluteTime(["oct", "3rd", "text"], now, tz));
-assertAbsoluteTime({ valid: false, argsUsed: 3, isRelativeTimeExtensionTooShort: false },
+assertAbsoluteTime({ valid: false, argsUsed: 1, isRelativeTimeExtensionTooShort: false },
     parseAbsoluteTime(["aksdjfh", "1st", "5:55"], now, tz));
-assertAbsoluteTime({ valid: false, argsUsed: 3, isRelativeTimeExtensionTooShort: false },
+assertAbsoluteTime({ valid: false, argsUsed: 1, isRelativeTimeExtensionTooShort: false },
     parseAbsoluteTime(["aksdjfh", "1st", "5:55", "text"], now, tz));
 assertAbsoluteTime({ valid: true, date: momentFrom("03/10/2027 06:00"), argsUsed: 3, isRelativeTimeExtensionTooShort: false },
     parseAbsoluteTime(["oct", "3rd", "2027"], now, tz));
@@ -280,5 +280,27 @@ assertAbsoluteTime({ valid: true, date: momentFrom("03/10/2027 05:00"), argsUsed
     parseAbsoluteTime(["oct", "3rd", "2027", "5h"], now, tz));
 assertAbsoluteTime({ valid: true, date: momentFrom("03/10/2027 05:00"), argsUsed: 4, isRelativeTimeExtensionTooShort: false },
     parseAbsoluteTime(["oct", "3rd", "2027", "5h", "text"], now, tz));
+assertAbsoluteTime({ valid: true, date: momentFrom("03/02/2025 06:00"), argsUsed: 1, isRelativeTimeExtensionTooShort: false },
+    parseAbsoluteTime(["3rd"], now, tz));
+assertAbsoluteTime({ valid: true, date: momentFrom("03/02/2025 06:00"), argsUsed: 1, isRelativeTimeExtensionTooShort: false },
+    parseAbsoluteTime(["3rd", "text"], now, tz));
+assertAbsoluteTime({ valid: true, date: momentFrom("01/03/2025 06:00"), argsUsed: 1, isRelativeTimeExtensionTooShort: false },
+    parseAbsoluteTime(["1st"], now, tz));
+assertAbsoluteTime({ valid: true, date: momentFrom("01/03/2025 06:00"), argsUsed: 1, isRelativeTimeExtensionTooShort: false },
+    parseAbsoluteTime(["1st", "text"], now, tz));
+assertAbsoluteTime({ valid: true, date: momentFrom("03/10/2025 06:00"), argsUsed: 2, isRelativeTimeExtensionTooShort: false },
+    parseAbsoluteTime(["3rd", "oct"], now, tz));
+assertAbsoluteTime({ valid: true, date: momentFrom("03/10/2025 06:00"), argsUsed: 2, isRelativeTimeExtensionTooShort: false },
+    parseAbsoluteTime(["3rd", "oct", "text"], now, tz));
+assertAbsoluteTime({ valid: true, date: momentFrom("03/10/2027 06:00"), argsUsed: 3, isRelativeTimeExtensionTooShort: false },
+    parseAbsoluteTime(["3rd", "oct", "2027"], now, tz));
+assertAbsoluteTime({ valid: true, date: momentFrom("03/10/2027 06:00"), argsUsed: 3, isRelativeTimeExtensionTooShort: false },
+    parseAbsoluteTime(["3rd", "oct", "2027", "text"], now, tz));
+assertAbsoluteTime({ valid: true, date: momentFrom("03/10/2027 05:00"), argsUsed: 4, isRelativeTimeExtensionTooShort: false },
+    parseAbsoluteTime(["3rd", "oct", "2027", "5h"], now, tz));
+assertAbsoluteTime({ valid: true, date: momentFrom("03/10/2027 05:00"), argsUsed: 4, isRelativeTimeExtensionTooShort: false },
+    parseAbsoluteTime(["3rd", "oct", "2027", "5h", "text"], now, tz));
+assertAbsoluteTime({ valid: true, date: momentFrom("03/02/2025 06:00"), argsUsed: 1, isRelativeTimeExtensionTooShort: false },
+    parseAbsoluteTime(["tm", "20th", "century", "fox"], now, tz));
 
 console.log(`Ran ${passed} tests.`);

@@ -4,7 +4,7 @@ import * as data from "./data";
 import * as events from "./events";
 import moment = require("moment-timezone");
 import { self } from '.';
-import { parseRelativeTime, relativeTimeRegex } from './parsers';
+import { parseRelativeTime, isRelativeTimeInputString } from './parsers';
 
 export function check(message: discord.Message): void {
     events.announceReminders();
@@ -29,6 +29,7 @@ export function channel(message: discord.Message, args: string[]): void {
 export function backup(message: discord.Message): void {
     const allData = {
         reminders: data.getReminders(),
+        latestAnnouncedReminders: data.getLatestAnnouncedReminders(),
         config: {
             tz: data.getTimezone(),
             latestId: data.getLatestId(),
@@ -114,7 +115,7 @@ export function convert(message: discord.Message, args: string[]): void {
     }
 
     // time supplied, convert to money
-    if (relativeTimeRegex.test(args[0])) {
+    if (isRelativeTimeInputString(args[0])) {
         utils.log(`Based on '${args[0]}', assuming this is a conversion of time --> money.`);
         const parsed = parseRelativeTime(now, args[0], data.getTimezone());
         
@@ -204,7 +205,7 @@ export function droprate(message: discord.Message, args: string[]): void {
     }
     probability = utils.clamp(0, probability, 1);
 
-    utils.send(message, `Given a droprate of \`${prettyPrintRawProbability(rate)}\` and \`${attempts}\` attempts, the chance of getting \`${winCount}+\` wins is **${prettyPrintRawProbability(probability)}**!`, bot);
+    utils.send(message, `Given a droprate of \`${prettyPrintRawProbability(rate)}\` and \`${attempts}\` attempts, the chance of getting \`${winCount}+\` drops is **${prettyPrintRawProbability(probability)}**!`, bot);
 }
 
 export const drop = droprate;

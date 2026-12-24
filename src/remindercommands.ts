@@ -4,7 +4,7 @@ import * as data from './data';
 import moment = require("moment-timezone");
 import { loginTimestamp, self } from '.';
 import { getBatteryHistory, getBatteryStatus } from './battery';
-import { AbsoluteTime, isRelativeTime, parseAbsoluteTime, parseRelativeTime, RelativeTime, relativeTimeRegex } from './parsers';
+import { AbsoluteTime, isRelativeTime, parseAbsoluteTime, parseRelativeTime, RelativeTime, isRelativeTimeInputString } from './parsers';
 import { nextReminderCheck } from './handler';
 
 type ReminderBuilderSettings = Partial<{
@@ -15,45 +15,49 @@ type ReminderBuilderSettings = Partial<{
 
 export function help(message: discord.Message, args: string[]): void {
     const bot = self();
-    const prefix = data.getSecrets().COMMAND_PREFIX;
 
     const embed = new discord.MessageEmbed()
-        .setAuthor(`~~ You used the ${prefix}help command! ~~`, self().user.avatarURL())
+        .setAuthor(`~~ You used the ${cmds("help")} command! ~~`, self().user.avatarURL())
         .setColor("#FF0000")
         .setFooter("For more info, ask the bot owner!");
 
     if (args.length > 0 && (args[0] === "hidden" || args[0] === "h")) {
         embed.setTitle("Here's what I can do!")
-            .addField(`${prefix}check`, "Immediately run a check for reminders to announce.")
-            .addField(`${prefix}load`, "Immediately reload all data from the database.")
-            .addField(`${prefix}save`, "Immediately save all data to the database.")
-            .addField(`${prefix}channel`, "Set which channel pings should be sent in (empty = mirror the reminder's channel).")
-            .addField(`${prefix}backup`, "Generate a backup of current memory.")
-            .addField(`${prefix}invite`, "Generate an invite link.")
-            .addField(`${prefix}logs`, "Show the latest application logs.")
-            .addField(`${prefix}split`, "Split a number proportionally between months.")
-            .addField(`${prefix}conv / ${prefix}convert`, "Time <-> money conversion.")
-            .addField(`${prefix}drop / ${prefix}droprate`, "Chance of getting x drops in y kills.");
+            .addField(cmds("check"), "Immediately run a check for reminders to announce.")
+            .addField(cmds("load"), "Immediately reload all data from the database.")
+            .addField(cmds("save"), "Immediately save all data to the database.")
+            .addField(cmds("channel"), "Set which channel pings should be sent in (empty = mirror the reminder's channel).")
+            .addField(cmds("backup"), "Generate a backup of current memory.")
+            .addField(cmds("invite"), "Generate an invite link.")
+            .addField(cmds("logs"), "Show the latest application logs.")
+            .addField(cmds("split"), "Split a number proportionally between months.")
+            .addField(cmds("conv", "convert"), "Time <-> money conversion.")
+            .addField(cmds("drop", "droprate"), "Chance of getting x drops in y kills.");
     } else {
-        embed.setTitle(`Here's what I can do! Type \`${prefix}help hidden\` for some secret commands.`)
-            .addField(`${prefix}r / ${prefix}reminder`, "Set a reminder.")
-            .addField(`${prefix}pr / ${prefix}periodicreminder`, "Set a periodic reminder.")
-            .addField(`${prefix}a / ${prefix}add / ${prefix}append`, "Append some text to an already existing reminder.")
-            .addField(`${prefix}d / ${prefix}delay`, "Snooze a reminder; repeat it at some point in the future.")
-            .addField(`${prefix}m / ${prefix}merge / ${prefix}concat`, "Merge multiple reminders into one.")
-            .addField(`${prefix}l / ${prefix}list`, "List all active reminders.")
-            .addField(`${prefix}c / ${prefix}clear`, "Remove a periodic reminder.")
-            .addField(`${prefix}t / ${prefix}tz / ${prefix}timezone`, "Set the current timezone.")
-            .addField(`${prefix}b / ${prefix}battery`, "Check phone battery status.")
-            .addField(`${prefix}s / ${prefix}silent / ${prefix}silence`, "Silence low battery warnings for a while.")
-            .addField(`${prefix}k / ${prefix}kill`, "Kill the current bot instance and restart it.")
-            .addField(`${prefix}p / ${prefix}ping / ${prefix}u / ${prefix}uptime`, "Data about the current bot instance.");
+        embed.setTitle(`Here's what I can do! Type \`${cmds("help")} hidden\` for some secret commands.`)
+            .addField(cmds("r", "reminder"), "Set a reminder.")
+            .addField(cmds("pr", "periodicreminder"), "Set a periodic reminder.")
+            .addField(cmds("a", "add", "append"), "Append some text to an already existing reminder.")
+            .addField(cmds("d", "delay"), "Snooze a reminder; repeat it at some point in the future.")
+            .addField(cmds("m", "merge", "concat"), "Merge multiple reminders into one.")
+            .addField(cmds("l", "list"), "List all active reminders.")
+            .addField(cmds("c", "clear"), "Remove a periodic reminder.")
+            .addField(cmds("t", "tz", "timezone"), "Set the current timezone.")
+            .addField(cmds("b", "battery"), "Check phone battery status.")
+            .addField(cmds("s", "silent", "silence"), "Silence low battery warnings for a while.")
+            .addField(cmds("e", "exists", "i", "info", "meta"), "Information about a reminder.")
+            .addField(cmds("k", "kill"), "Kill the current bot instance and restart it.")
+            .addField(cmds("p", "ping", "u", "uptime"), "Data about the current bot instance.");
     }
 
     utils.sendEmbed(message, embed, bot);
 }
 
 export const h = help;
+
+function cmds(...cmds: string[]): string {
+    return cmds.map(cmd => `${data.getSecrets().COMMAND_PREFIX}${cmd}`).join(" / ");
+}
 
 export function uptime(message: discord.Message): void {
     const now = moment().tz(data.getTimezone());
@@ -165,7 +169,7 @@ export async function delay(message: discord.Message, args: string[]): Promise<v
 
     const dateArgs = targetId != null ? args.slice(1) : args;
 
-    if (!(await inferAndBuildReminder(message, [...dateArgs, toDelay.message], settings))) {
+    if (!(await inferAndBuildReminder(message, [...dateArgs, toDelay.text], settings))) {
         utils.send(message, `To set a reminder, you can type:\n${usage}`, bot);
     }
 }
@@ -192,15 +196,15 @@ export async function merge(message: discord.Message, args: string[]): Promise<v
         return;
     }
     
-    const targets = targetIds.map(id => data.getAnnouncedReminderMessage(id) ?? data.getUnannouncedReminderMessage(id) ?? { id, message: null });
-    const notFound = targets.filter(t => !t.message);
+    const targets = targetIds.map(id => data.getAnnouncedReminderMessage(id) ?? data.getUnannouncedReminderMessage(id) ?? { id, text: null });
+    const notFound = targets.filter(t => !t.text);
 
     if (notFound.length > 0) {
         utils.send(message, `There are no such reminders to delay: ${notFound.map(t => `\`${t.id}\``).join(", ")}`, bot);
         return;
     }
 
-    const mergedMessage = targets.map(t => t.message).join("\n┕ ");
+    const mergedMessage = targets.map(t => t.text).join("\n┕ ");
     const settings: ReminderBuilderSettings = {
         echoReminder: true
     };
@@ -454,6 +458,79 @@ export async function timezone(message: discord.Message, args: string[]): Promis
 export const t = timezone;
 export const tz = timezone;
 
+export async function info(message: discord.Message, args: string[]): Promise<void> {
+    const bot = self();
+    const usage = `${utils.usage("info", "123")}\n` +
+        "Just use the id of a reminder.";
+
+    if (args.length < 1) {
+        utils.send(message, `To see a reminder's info, you can type:\n${usage}`, bot);
+        return;
+    }
+
+    const id = Number(args[0]);
+
+    if (isNaN(id) || !isFinite(id)) {
+        utils.send(message, `The id '${args[0]}' is invalid. To see a reminder's info, you can type:\n${usage}`, bot);
+        return;
+    }
+
+    const now = moment().tz(data.getTimezone());
+    let response: string;
+
+    if (data.getUnannouncedReminderMessage(id) != null) {
+        const reminder: data.Reminder = data.getUnannouncedReminderMessage(id);
+        response = `\\~\\~ Reminder \`${id}\` \\~\\~\n\n`;
+        response += `**:mag_right: Type** — ${reminder.isPeriodic ? `Periodic reminder (${reminder.times ? `${reminder.times}x, every ${reminder.rawTime}` : reminder.rawTime})` : "Reminder"}\n`;
+        if (reminder.meta) {
+            response += `**:calendar_spiral: Created** — ${printReminderMetaTime(reminder.meta.when, reminder.meta.tz, now, reminder.meta.origin)}\n`;
+        } else {
+            response += `**:calendar_spiral: Created** — \`--\`\n`;
+        }
+        response += `**:pencil: Message** — ${printReminderMetaText(reminder.text)}\n`;
+        response += `**:dart: Target** — ${printReminderMetaTime(reminder.timestamp, data.getTimezone(), now)}`;
+    } else if (data.getAnnouncedReminderMessage(id) != null) {
+        const reminder: data.AnnouncedReminder = data.getAnnouncedReminderMessage(id);
+        response = `\\~\\~ Reminder \`${id}\` \\~\\~\n\n`;
+        response += `**:mag_right: Type** — Reminder (already announced :clock2:)\n`;
+        if (reminder.meta) {
+            response += `**:calendar_spiral: Created** — ${printReminderMetaTime(reminder.meta.when, reminder.meta.tz, now, reminder.meta.origin)}\n`;
+        } else {
+            response += `**:calendar_spiral: Created** — \`--\`\n`;
+        }
+        response += `**:pencil: Message** — ${printReminderMetaText(reminder.text)}\n`;
+        if (reminder.meta) {
+            response += `**:dart: Target** — ${printReminderMetaTime(reminder.meta.target, reminder.meta.targetTz, now, reminder.meta.announcement)}`;
+        } else {
+            response += `**:dart: Target** — \`--\`\n`;
+        }
+    } else {
+        response = "There is no such reminder!";
+    }
+    utils.send(message, response, bot);
+}
+
+export const e = info;
+export const exists = info;
+export const i = info;
+export const meta = info;
+
+function printReminderMetaTime(timestamp: number, timestampTz: string, now: moment.Moment, messageUrl?: string) {
+    const date = moment(timestamp).tz(timestampTz);
+    const absoluteTimeString = date.format("dddd, MMMM Do YYYY, HH:mm");
+    if (messageUrl) {
+        const relativeTime = utils.getRelativeTimeString(date, now);
+        return `${messageUrl} on ${absoluteTimeString} of **${timestampTz}** \`(${relativeTime} ago)\``;
+    } else {
+        const relativeTime = utils.getRelativeTimeString(now, date);
+        return `${absoluteTimeString} of **${timestampTz}** \`(in ${relativeTime})\``;
+    }
+}
+
+function printReminderMetaText(text: string) {
+    return (text.length >= 250 ? `${text.slice(0, 250)}(...)` : text).replace(/\n/g, " ");
+}
+
 export async function silence(message: discord.Message, args: string[]): Promise<void> {
     const bot = self();
     const usage = `${utils.usage("silence", "date")}\n` +
@@ -496,7 +573,7 @@ function inferAndParseTime(args: string[]): RelativeTime | AbsoluteTime {
         } else if (args[0] === "at") {
             return parseAbsoluteTime(args.slice(1), now, data.getTimezone());
         } else if (args[0] != null && args[0] !== "") {
-            if (relativeTimeRegex.test(args[0])) {
+            if (isRelativeTimeInputString(args[0])) {
                 utils.log(`Based on '${args[0]}', assuming this is a relative time.`);
                 return parseRelativeTime(now, args[0], data.getTimezone());
             } else {
@@ -522,7 +599,7 @@ async function inferAndBuildReminder(message: discord.Message, args: string[], s
             await buildAbsoluteTimeReminder(message, args.slice(1), settings);
             return true;
         } else if (args[0] != null && args[0] !== "") {
-            if (relativeTimeRegex.test(args[0])) {
+            if (isRelativeTimeInputString(args[0])) {
                 utils.log(`Based on '${args[0]}', assuming this is a relative time.`);
                 await buildRelativeTimeReminder(message, args, settings);
                 return true;
@@ -605,7 +682,12 @@ async function buildRelativeTimeReminder(message: discord.Message, args: string[
         authorId: message.author.id,
         channelId: message.channel.id,
         id,
-        debug: `${absoluteTimeString} ~~~~ ${data.getTimezone()}`
+        debug: `${absoluteTimeString} ~~~~ ${data.getTimezone()}`,
+        meta: {
+            origin: message.url,
+            when: message.createdTimestamp,
+            tz: data.getTimezone()
+        }
     };
 
     if (isPeriodic && parsedPeriodicity.valid) {
@@ -700,7 +782,12 @@ async function buildAbsoluteTimeReminder(message: discord.Message, args: string[
         authorId: message.author.id,
         channelId: message.channel.id,
         id,
-        debug: `${absoluteTimeString} ~~~~ ${data.getTimezone()}`
+        debug: `${absoluteTimeString} ~~~~ ${data.getTimezone()}`,
+        meta: {
+            origin: message.url,
+            when: message.createdTimestamp,
+            tz: data.getTimezone()
+        }
     };
 
     if (isPeriodic && parsedPeriodicity.valid) {
