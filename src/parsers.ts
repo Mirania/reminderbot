@@ -37,6 +37,10 @@ export function isRelativeTimeInputString(input: string): boolean {
 const dayRegex = /^\d+(st|nd|rd|th)$/i;
 const relativeTimeRegex = /^([-+]?\d+[A-Za-z]+)+$/;
 
+const morningTime = "06:00";
+const afternoonTime = "14:00";
+const nightTime = "20:00";
+
 export function isRelativeTime(time: RelativeTime | AbsoluteTime | null | undefined): time is RelativeTime {
     return time != null && typeof time['isSecondArgInputted'] !== "boolean";
 }
@@ -99,15 +103,15 @@ function convertAbsoluteTimeRawInput(args: string[], now: moment.Moment, tz: str
     let convertedDate = "invalid", convertedTime = "invalid", argIndex = 0, isRelativeTimeExtensionTooShort = false;
 
     const monthAndDaySeparatelyRegex = { test: (args: string[]) => (/^[A-Za-z']+$/.test(args[argIndex]) && dayRegex.test(args[argIndex + 1])) };
+    const phaseOfDayRegex = /^[A-Za-z]+$/;
     const monthOrWeekdayRegex = /^[A-Za-z']+([-+][-+\dA-Za-z]+)?$/;
     const shortDateRegex = /^([\d]{1,2})\/([\d]{1,2})$/;
     const longDateRegex = /^([\d]{1,2})\/([\d]{1,2})\/([\d]{2}|[\d]{4})$/;
     const shortTimeRegex = /^[\d]{1,2}[hH]?$/;
     const longTimeRegex = /^([\d]{1,2}):([\d]{2})$/;
 
-    // start by checking if the current arg represents a date
     if (dayRegex.test(args[argIndex])) {
-        // referring to a day separately, optionally with a month and year too
+        // this is a date. referring to a day separately, optionally with a month and year too
         // example: 1st, 1st jan, 1st jan 2027
         let day = Number(args[argIndex].replace(/st|nd|rd|th/i, "")), month = -1, year = -1;
         // maybe a valid month was supplied?
@@ -128,8 +132,18 @@ function convertAbsoluteTimeRawInput(args: string[], now: moment.Moment, tz: str
         }
         convertedDate = date.format("DD/MM/YYYY");
         argIndex += 1 + (month !== -1 ? 1 : 0) + (year !== -1 ? 1 : 0);
+    } else if (phaseOfDayRegex.test(args[argIndex]) && getTimeByPhaseOfDay(args[argIndex]) != null) {
+        // this is a time
+        // example: morning, afternoon, night
+        convertedTime = getTimeByPhaseOfDay(args[argIndex]);
+        const match = convertedTime.match(longTimeRegex);
+        const hour = Number(match[1]), minute = Number(match[2]);
+        let date = (hour < now.hour() || (hour === now.hour() && minute <= now.minute())) ? moment(now).add(1, "day") : moment(now);
+        date = date.set("hour", hour).set("minute", minute);
+        convertedDate = date.format("DD/MM/YYYY");
+        argIndex++;
     } else if (monthAndDaySeparatelyRegex.test(args) && getMonthIndexByName(args[argIndex]) !== -1) {
-        // referring to a month and day separately, optionally with a year too
+        // this is a date. referring to a month and day separately, optionally with a year too
         // example: dec 20th, dec 20th 2027
         // we only enter this branch if the month would be valid, otherwise we block something like '.r tm 20th century fox'
         const month = getMonthIndexByName(args[argIndex]);
@@ -146,7 +160,7 @@ function convertAbsoluteTimeRawInput(args: string[], now: moment.Moment, tz: str
         }
         convertedDate = date.format("DD/MM/YYYY");
     } else if (monthOrWeekdayRegex.test(args[argIndex])) {
-        // referring to a month or weekday by name. optionally also adding a relative time at the end >= 1d. units < 1d will be dropped.
+        // this is a date. referring to a month or weekday by name. optionally also adding a relative time at the end >= 1d. units < 1d will be dropped.
         // example: sun, dec, tue+2d, thu+2w1d
         const [absolutePart, ...relativePart] = args[argIndex].split(/(?=[-+])/);
         let result: moment.Moment;
@@ -225,10 +239,14 @@ function convertAbsoluteTimeRawInput(args: string[], now: moment.Moment, tz: str
         argIndex++;
     }
 
-    // now check if the current arg represents a time
     if (convertedTime !== "invalid") {
         // args already successfully parsed as a time, no need to check more args
         // nothing to do
+    } else if (phaseOfDayRegex.test(args[argIndex]) && getTimeByPhaseOfDay(args[argIndex]) != null) {
+        // this is a time
+        // example: morning, afternoon, night
+        convertedTime = getTimeByPhaseOfDay(args[argIndex]);
+        argIndex++;
     } else if (shortTimeRegex.test(args[argIndex])) {
         // this is a time
         // 8 or 8h or 14h
@@ -243,7 +261,7 @@ function convertAbsoluteTimeRawInput(args: string[], now: moment.Moment, tz: str
         argIndex++;
     } else {
         // no second arg supplied
-        convertedTime = "06:00";
+        convertedTime = morningTime;
     }
 
     utils.log(`Converted date = ${convertedDate}, converted time = ${convertedTime}, args used? = ${Math.max(1, argIndex) }`);
@@ -251,7 +269,7 @@ function convertAbsoluteTimeRawInput(args: string[], now: moment.Moment, tz: str
 }
 
 function getMonthIndexByName(name: string) {
-    switch (name.toLowerCase()) {
+    switch (name?.toLowerCase()) {
         case "january": case "jan": return 0;
         case "february": case "feb": return 1;
         case "march": case "mar": return 2;
@@ -265,6 +283,15 @@ function getMonthIndexByName(name: string) {
         case "november": case "nov": return 10;
         case "december": case "dec": return 11;
         default: return -1;
+    }
+}
+
+function getTimeByPhaseOfDay(phase: string) {
+    switch (phase?.toLowerCase()) {
+        case "morning": case "morny": case "morn": return morningTime;
+        case "afternoon": case "noon": case "day": return afternoonTime;
+        case "night": return nightTime;
+        default: return null;
     }
 }
 

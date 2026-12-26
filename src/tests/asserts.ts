@@ -1,5 +1,5 @@
 import moment = require("moment");
-import { AbsoluteTime, RelativeTime, parseAbsoluteTime, parseRelativeTime } from "../parsers";
+import * as parsers from "../parsers";
 import { mockSecrets } from "../data";
 
 let passed = 0;
@@ -13,7 +13,17 @@ function momentFrom(string: string) {
     return moment.tz(string, "DD/MM/YYYY HH:mm", tz);
 }
 
-function assertRelativeTime(a: RelativeTime, b: RelativeTime) {
+function parseRelativeTime(start: moment.Moment, relativeTime: string, tz: string): parsers.RelativeTime {
+    console.log(`(#${passed + 1}) Parsing relative time string:`, relativeTime);
+    return parsers.parseRelativeTime(start, relativeTime, tz);
+}
+
+function parseAbsoluteTime(args: string[], now: moment.Moment, tz: string): parsers.AbsoluteTime {
+    console.log(`(#${passed + 1}) Parsing absolute time args:`, args);
+    return parsers.parseAbsoluteTime(args, now, tz);
+}
+
+function assertRelativeTime(a: parsers.RelativeTime, b: parsers.RelativeTime) {
     const error = new Error(`relative time assert failed for:\n(expected) ${JSON.stringify(a)}\n(actual)   ${JSON.stringify(b)}`);
 
     if (a.valid !== b.valid) {
@@ -32,7 +42,7 @@ function assertRelativeTime(a: RelativeTime, b: RelativeTime) {
     console.log(`---- Test ${passed} finished ----`);
 }
 
-function assertAbsoluteTime(a: AbsoluteTime, b: AbsoluteTime) {
+function assertAbsoluteTime(a: parsers.AbsoluteTime, b: parsers.AbsoluteTime) {
     const error = new Error(`absolute time assert failed for:\n(expected) ${JSON.stringify(a)}\n(actual)   ${JSON.stringify(b)}`);
 
     if (a.valid !== b.valid || a.argsUsed !== b.argsUsed || a.isRelativeTimeExtensionTooShort !== b.isRelativeTimeExtensionTooShort) {
@@ -302,5 +312,11 @@ assertAbsoluteTime({ valid: true, date: momentFrom("03/10/2027 05:00"), argsUsed
     parseAbsoluteTime(["3rd", "oct", "2027", "5h", "text"], now, tz));
 assertAbsoluteTime({ valid: true, date: momentFrom("03/02/2025 06:00"), argsUsed: 1, isRelativeTimeExtensionTooShort: false },
     parseAbsoluteTime(["tm", "20th", "century", "fox"], now, tz));
+assertAbsoluteTime({ valid: true, date: momentFrom("02/02/2025 06:00"), argsUsed: 1, isRelativeTimeExtensionTooShort: false },
+    parseAbsoluteTime(["morny", "text"], now, tz));
+assertAbsoluteTime({ valid: true, date: momentFrom("04/02/2025 14:00"), argsUsed: 2, isRelativeTimeExtensionTooShort: false },
+    parseAbsoluteTime(["tm+1d", "noon", "text"], now, tz));
+assertAbsoluteTime({ valid: true, date: momentFrom("02/02/2025 20:00"), argsUsed: 1, isRelativeTimeExtensionTooShort: false },
+    parseAbsoluteTime(["night", "text"], now, tz));
 
 console.log(`Ran ${passed} tests.`);

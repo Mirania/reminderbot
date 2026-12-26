@@ -1,7 +1,7 @@
 import * as discord from 'discord.js';
 import moment = require("moment-timezone");
 import * as data from './data';
-import { processId } from '.';
+import { processId } from './data';
 
 /**
  * Sends a discord message to the channel determined by `context`.

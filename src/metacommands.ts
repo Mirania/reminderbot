@@ -3,7 +3,7 @@ import * as discord from 'discord.js';
 import * as data from "./data";
 import * as events from "./events";
 import moment = require("moment-timezone");
-import { isAsleep, processId, self, toggleSleep } from '.';
+import { isAsleep, processId, self, toggleSleep } from './data';
 import { parseRelativeTime, isRelativeTimeInputString } from './parsers';
 
 export function check(message: discord.Message): void {

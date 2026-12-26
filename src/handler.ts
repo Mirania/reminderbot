@@ -6,7 +6,7 @@ import * as events from './events';
 import * as data from './data';
 import { setInterval } from 'timers';
 import moment = require("moment-timezone");
-import { isAsleep } from '.';
+import { isAsleep } from "./data";
 
 type CommandFunction = (message: discord.Message, args?: string[]) => void | Promise<void>;
 

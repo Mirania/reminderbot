@@ -1,8 +1,8 @@
 import * as utils from './utils';
 import * as discord from 'discord.js';
 import * as data from "./data";
+import { self } from "./data";
 import moment = require("moment-timezone");
-import { self } from ".";
 import { BatteryStatus, getBatteryStatus } from './battery';
 
 export async function announceReminders(): Promise<void> {

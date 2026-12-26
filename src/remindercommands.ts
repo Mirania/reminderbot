@@ -2,7 +2,7 @@ import * as discord from 'discord.js';
 import * as utils from './utils';
 import * as data from './data';
 import moment = require("moment-timezone");
-import { loginTimestamp, processId, self } from '.';
+import { loginTimestamp, processId, self } from './data';
 import { getBatteryHistory, getBatteryStatus } from './battery';
 import { AbsoluteTime, isRelativeTime, parseAbsoluteTime, parseRelativeTime, RelativeTime, isRelativeTimeInputString } from './parsers';
 import { nextReminderCheck } from './handler';

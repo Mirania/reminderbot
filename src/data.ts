@@ -1,5 +1,6 @@
 import * as db from './firebase-module';
 import * as rot from './rotcrypt';
+import * as discord from 'discord.js';
 
 export type AnnouncedReminder = {
     id: number, // unique id of the reminder
@@ -43,6 +44,18 @@ export type Secrets = {
     readonly HOUR_RATE: string;
 };
 
+export type Session = {
+    bot: discord.Client,
+    processId: string,
+    loginTimestamp: moment.Moment,
+    state: "not_ready" | "active" | "sleeping"
+};
+
+// session data, not persisted
+let session: Partial<Session> = {
+    state: "not_ready"
+};
+
 let reminders: { [key: string]: Reminder } = {};
 let latestReminders: AnnouncedReminder[] = [];
 let secrets: Secrets;
@@ -62,6 +75,12 @@ const logHistorySize = 15;
 export async function init(): Promise<void> {
     db.connect(process.env.FIREBASE_CREDENTIALS || require("../firebase-credentials.json"), process.env.FIREBASE_URL);
     await loadImmediate();
+}
+
+export function initSession(sessionData: Session) {
+    if (session.state === "not_ready") {
+        session = sessionData;
+    }
 }
 
 /**
@@ -224,4 +243,31 @@ export function getLatestId(): number {
 
 export function maxReminderLength(): number {
     return 1750;
+}
+
+export function self(): discord.Client {
+    return session.bot;
+}
+
+export function processId(): string {
+    return session.processId;
+}
+
+export function toggleSleep() {
+    switch (session.state) {
+        case "active": session.state = "sleeping"; break;
+        case "sleeping": session.state = "active"; break;
+    }
+}
+
+export function isReady() {
+    return session.state !== "not_ready";
+}
+
+export function isAsleep() {
+    return session.state === "sleeping";
+}
+
+export function loginTimestamp(): moment.Moment {
+    return session.loginTimestamp;
 }
