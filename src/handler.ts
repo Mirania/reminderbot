@@ -11,14 +11,11 @@ import { isAsleep } from "./data";
 type CommandFunction = (message: discord.Message, args?: string[]) => void | Promise<void>;
 
 const commandList: { [name: string]: CommandFunction } = { ...reminders, ...meta};
-const reminderEventIntervalMs = utils.seconds(45);
 const checkBatteryIntervalMs = utils.minutes(60);
-
-let _nextReminderCheck: moment.Moment;
 
 export function handleCommand(message: discord.Message): void {
     const content = message.content.match(/(?:\n)?[^\s]*/g).filter(item => item !== ""); // splits by space and newline, preserves newlines
-    const name = content?.[0].slice(1, content[0].length);
+    const name = content?.[0].slice(1, content[0].length)?.toLowerCase();
     const args = content?.splice(1, content.length) ?? [];
 
     if (name != null && commandList[name]) {
@@ -34,19 +31,45 @@ export function handleCommand(message: discord.Message): void {
 
 export function handleEvents(): void {
     announceReminders();
-    setInterval(() => announceReminders(), reminderEventIntervalMs);
     setInterval(() => checkBattery(), checkBatteryIntervalMs);
 }
 
-function announceReminders(): void {
+export async function announceReminders(): Promise<void> {
     if (isAsleep()) {
-        utils.log("ignoring reminders as we're asleep.");
+        utils.log("ignoring reminder announcements as we're asleep.");
         return;
     }
+    
+    utils.log("announcing pending reminders...");
+    await events.announceReminders();
 
-    utils.log("periodic 'announceReminders'");
-    events.announceReminders();
-    _nextReminderCheck = moment().tz(data.getTimezone()).add(reminderEventIntervalMs, "ms");
+    const nextReminder = getNextReminder();
+    if (nextReminder != null) {
+        utils.log(`...next reminder ${nextReminder.id} is on ${moment(nextReminder.timestamp).tz(data.getTimezone()).format("dddd, MMMM Do YYYY, HH:mm:ss")}!`);
+        data.setNextReminderTimeout(
+            setTimeout(() => announceReminders(), Math.max(0, nextReminder.timestamp - moment().tz(data.getTimezone()).valueOf())),
+            nextReminder.timestamp
+        );
+    } else {
+        utils.log("...there are no more reminders to announce.");
+        data.setNextReminderTimeout();
+    }
+}
+
+function getNextReminder(): data.Reminder | null {
+    const reminders = data.getReminders();
+    if (!reminders || Object.values(reminders).length === 0) {
+        return null;
+    }
+
+    let timestamp = Number.MAX_VALUE, reminder = null;
+    for (const key in reminders) {
+        if (reminders[key].timestamp < timestamp) {
+            timestamp = reminders[key].timestamp;
+            reminder = reminders[key];
+        }
+    }
+    return reminder;
 }
 
 function checkBattery(): void {
@@ -57,8 +80,4 @@ function checkBattery(): void {
 
     utils.log("periodic battery check");
     events.checkBattery();
-}
-
-export function nextReminderCheck(): moment.Moment {
-    return _nextReminderCheck;
 }

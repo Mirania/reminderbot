@@ -48,7 +48,10 @@ export type Session = {
     bot: discord.Client,
     processId: string,
     loginTimestamp: moment.Moment,
-    state: "not_ready" | "active" | "sleeping"
+    state: "not_ready" | "active" | "sleeping",
+    onReminderCreatedOrDeletedCallback: () => void | Promise<void>;
+    nextReminderTimeout?: ReturnType<typeof setTimeout>,
+    nextReminderTimestamp?: number
 };
 
 // session data, not persisted
@@ -132,6 +135,7 @@ export async function deleteReminder(key: string | null | undefined): Promise<vo
     if (!key) return;
     await db.remove(`reminders/${key}`);
     delete reminders[key];
+    session.onReminderCreatedOrDeletedCallback();
 }
 
 export function getReminders(): { [key: string]: Reminder } {
@@ -143,6 +147,7 @@ export function getReminders(): { [key: string]: Reminder } {
  */
 export async function setReminder(reminder: Reminder): Promise<void> {
     reminders[await saveReminder(reminder)] = reminder;
+    session.onReminderCreatedOrDeletedCallback();
 }
 
 export async function setReminderMessageAsAnnounced(reminder: AnnouncedReminder): Promise<void> {
@@ -255,8 +260,8 @@ export function processId(): string {
 
 export function toggleSleep() {
     switch (session.state) {
-        case "active": session.state = "sleeping"; break;
-        case "sleeping": session.state = "active"; break;
+        case "active": session.state = "sleeping"; setNextReminderTimeout(); break;
+        case "sleeping": session.state = "active"; session.onReminderCreatedOrDeletedCallback(); break;
     }
 }
 
@@ -270,4 +275,18 @@ export function isAsleep() {
 
 export function loginTimestamp(): moment.Moment {
     return session.loginTimestamp;
+}
+
+export function setNextReminderTimeout(): void;
+export function setNextReminderTimeout(timeout: ReturnType<typeof setTimeout>, timestamp: number): void;
+export function setNextReminderTimeout(timeout?: ReturnType<typeof setTimeout>, timestamp?: number): void {
+    if (session.nextReminderTimeout) {
+        clearTimeout(session.nextReminderTimeout);
+    }
+    session.nextReminderTimeout = timeout;
+    session.nextReminderTimestamp = timestamp;
+}
+
+export function getNextReminderTimestamp() {
+    return session.nextReminderTimestamp;
 }

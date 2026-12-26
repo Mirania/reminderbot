@@ -5,7 +5,6 @@ import moment = require("moment-timezone");
 import { loginTimestamp, processId, self } from './data';
 import { getBatteryHistory, getBatteryStatus } from './battery';
 import { AbsoluteTime, isRelativeTime, parseAbsoluteTime, parseRelativeTime, RelativeTime, isRelativeTimeInputString } from './parsers';
-import { nextReminderCheck } from './handler';
 
 type ReminderBuilderSettings = Partial<{
     times: string | null; // announce it how many times? default is 1.
@@ -65,12 +64,13 @@ export function uptime(message: discord.Message): void {
     const now = moment().tz(data.getTimezone());
     const pingMs = now.utc().valueOf() - message.createdTimestamp;
     const uptime = utils.getRelativeTimeString(loginTimestamp(), now, true);
-    const nextCheck = utils.getRelativeTimeString(now, nextReminderCheck(), true);
+    const nextCheck = data.getNextReminderTimestamp() != null ? 
+            utils.getRelativeTimeString(now, moment(data.getNextReminderTimestamp()).tz(data.getTimezone()), true) : null;
     const id = processId();
 
     const response = `:clock2: This message took \`${pingMs}ms\` to receive.\n` +
         `:mag_right: The bot has been up for \`${uptime}\`.\n` +
-        `:books: The next check for reminders is in \`${nextCheck}\`.\n` +
+        (nextCheck != null ? `:books: The next reminder is in \`${nextCheck}\`.\n` : `:books: There are no reminders to announce.\n`) +
         `:crystal_ball: The bot's personal id is \`${id}\`.`;
 
     utils.send(message, response, self());
@@ -634,7 +634,7 @@ async function buildRelativeTimeReminder(message: discord.Message, args: string[
     const parsedTimes = (isPeriodic && settings.times) ? parseInt(settings.times) : null;
     const parsedPeriodicity = isPeriodic ? parseRelativeTime(now, settings.periodicity, data.getTimezone()) : null;
 
-    utils.log(`Times = ${parsedTimes}, periodicity = ${parsedPeriodicity}`);
+    utils.log(`Times = ${parsedTimes}, periodicity = ${isPeriodic ? settings.periodicity : false}`);
 
     if (!parsedDate.valid) {
         await utils.send(message, `The time \`${args[0]}\` seems to be invalid. Try something like:\n${usage}`, bot);
@@ -659,8 +659,8 @@ async function buildRelativeTimeReminder(message: discord.Message, args: string[
         return;
     }
 
-    if (dateUtc - nowUtc < 60 * 1000) {
-        await utils.send(message, `1 minute into the future is the earliest you can set a reminder to!`, bot);
+    if (dateUtc <= nowUtc) {
+        await utils.send(message, `Can't set a reminder in the past!`, bot);
         return;
     }
 
@@ -729,7 +729,7 @@ async function buildAbsoluteTimeReminder(message: discord.Message, args: string[
     const parsedTimes = (isPeriodic && settings.times) ? parseInt(settings.times) : null;
     const parsedPeriodicity = isPeriodic ? parseRelativeTime(now, settings.periodicity, data.getTimezone()) : null;
 
-    utils.log(`Times = ${parsedTimes}, periodicity = ${parsedPeriodicity}`);
+    utils.log(`Times = ${parsedTimes}, periodicity = ${isPeriodic ? settings.periodicity : false}`);
 
     if (!parsedDate.valid) {
         const argsUsed = args.slice(0, parsedDate.argsUsed).join(" ");
@@ -759,8 +759,8 @@ async function buildAbsoluteTimeReminder(message: discord.Message, args: string[
         return;
     }
 
-    if (dateUtc - nowUtc < 60 * 1000) {
-        await utils.send(message, `1 minute into the future is the earliest you can set a reminder to!`, bot);
+    if (dateUtc <= nowUtc) {
+        await utils.send(message, `Can't set a reminder in the past!`, bot);
         return;
     }
 

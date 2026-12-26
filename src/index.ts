@@ -3,6 +3,7 @@ import * as discord from 'discord.js';
 import * as handler from './handler';
 import * as data from './data';
 import * as utils from './utils';
+import * as pkg from '../package.json';
 import moment = require("moment-timezone");
 
 if (process.argv[2] !== "fromSh") {
@@ -30,10 +31,11 @@ async function main() {
             bot,
             processId: utils.randomInt(0, 10000).toString(),
             loginTimestamp: moment().tz(data.getTimezone()),
-            state: "active"
+            state: "active",
+            onReminderCreatedOrDeletedCallback: () => handler.announceReminders()
         });
         bot.user.setPresence({ activity: { name: `Reminder Bot - ${prefix}help` }, status: "dnd" });
-        utils.log("Bot is online.");
+        utils.log(`Bot is online. v${pkg.version}`);
 
         handler.handleEvents();
     });

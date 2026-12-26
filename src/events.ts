@@ -29,7 +29,15 @@ export async function announceReminders(): Promise<void> {
             continue;
         }
 
-        const response = await utils.send(channel, `\`${reminder.id}\` ${utils.mentionRole(data.getSecrets().REMINDER_ROLE)} ${reminder.text}`, bot);
+        let response: discord.Message;
+        try {
+            response = await utils.send(channel, `\`${reminder.id}\` ${utils.mentionRole(data.getSecrets().REMINDER_ROLE)} ${reminder.text}`, bot);
+        } catch (e) {
+            utils.log(`Failed to announce reminder ${reminder.id}, trying again soon. Error: ${e}`);
+            reminder.timestamp += utils.minutes(1);
+            continue;
+        }
+
         const announced: data.AnnouncedReminder = {
             id: reminder.id,
             text: reminder.text,
@@ -48,22 +56,22 @@ export async function announceReminders(): Promise<void> {
 }
 
 function renewReminder(reminder: data.Reminder): void {
-    const date = moment().tz(data.getTimezone());
+    let date = moment(reminder.timestamp).tz(data.getTimezone());
 
     for (const unit in reminder.timeValues) {
         const value = reminder.timeValues[unit];
         switch (unit) {
-            case "year": case "y": date.add(value, "year"); break;
-            case "month": case "mo": date.add(value, "month"); break;
-            case "week": case "w": date.add(value, "week"); break;
-            case "day": case "d": date.add(value, "day"); break;
-            case "hour": case "h": date.add(value, "hour"); break;
-            case "minute": case "m": date.add(value, "minute"); break;
+            case "year": case "y": date = date.add(value, "year"); break;
+            case "month": case "mo": date = date.add(value, "month"); break;
+            case "week": case "w": date = date.add(value, "week"); break;
+            case "day": case "d": date = date.add(value, "day"); break;
+            case "hour": case "h": date = date.add(value, "hour"); break;
+            case "minute": case "m": date = date.add(value, "minute"); break;
+            case "second": case "s": date = date.add(value, "second"); break;
         }
     }
 
-    date.subtract(5, "second");
-    reminder.timestamp = moment(date).utc().valueOf();
+    reminder.timestamp = date.valueOf();
 
     if (reminder.times != null) {
         reminder.times--;
