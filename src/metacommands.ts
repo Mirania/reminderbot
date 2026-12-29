@@ -4,6 +4,7 @@ import * as data from "./data";
 import * as events from "./events";
 import moment = require("moment-timezone");
 import { isAsleep, processId, self, toggleSleep } from './data';
+import { getDayLengthCacheKey, getDayLengthFromApi } from './utils';
 import { parseRelativeTime, isRelativeTimeInputString } from './parsers';
 
 export function check(message: discord.Message): void {
@@ -261,3 +262,45 @@ function prettyPrintRawProbability(p: number): string {
     p *= 100;
     return `${Math.round(p * 1000) / 1000}%`;
 }
+
+export async function daytime(message: discord.Message): Promise<void> {
+    const bot = self();
+    const collectedData: { label: string, key: string, daytime: data.Daytime }[] = [];
+    const daytimeCache = await data.getDaytimeHistory();
+
+    for (const entry of [
+        { label: "3 days ago", key: getDayLengthCacheKey(-3) },
+        { label: "2 days ago", key: getDayLengthCacheKey(-2) },
+        { label: "Yesterday", key: getDayLengthCacheKey(-1) }
+    ]) {
+        if (daytimeCache[entry.key]) {
+            collectedData.push({ label: entry.label, key: entry.key, daytime: daytimeCache[entry.key] });
+        }
+    }
+
+    try {
+        collectedData.push({ label: "Today", key: getDayLengthCacheKey(0), daytime: daytimeCache[getDayLengthCacheKey(0)] ?? await getDayLengthFromApi("today") });
+        collectedData.push({ label: "Tomorrow", key: getDayLengthCacheKey(1), daytime: daytimeCache[getDayLengthCacheKey(1)] ?? await getDayLengthFromApi("tomorrow") });
+    } catch (e) {
+        utils.log(`Failed to query day length: ${e}`);
+        utils.send(message, `Couldn't query day length...`, bot);
+        return;
+    }
+
+    let response = "";
+    for (const entry of collectedData) {
+        response += `**${entry.label}:** sunrise at \`${entry.daytime.sunrise}\` :sunny:, sunset at \`${entry.daytime.sunset}\` :crescent_moon:, ` +
+            `with a daytime length of \`${entry.daytime.length}\`. ${entry.label === "Today" ? ":arrow_left:" : ""}\n`;
+    }
+
+    await utils.send(message, response, bot);
+
+    const updatedCache: { [date: string]: data.Daytime } = {};
+    collectedData.forEach(entry => updatedCache[entry.key] = entry.daytime ?? null);
+    data.saveDaytimeHistory(updatedCache);
+}
+
+export const daylight = daytime;
+export const sunlight = daytime;
+export const sun = daytime;
+export const day = daytime;

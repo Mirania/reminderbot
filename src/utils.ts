@@ -2,6 +2,7 @@ import * as discord from 'discord.js';
 import moment = require("moment-timezone");
 import * as data from './data';
 import { processId } from './data';
+import axios from "axios";
 
 /**
  * Sends a discord message to the channel determined by `context`.
@@ -277,6 +278,33 @@ export function chunk(input: string, length: number) {
     }
 
     return chunks;
+}
+
+export function getDayLengthCacheKey(dayOffset: 1 | 0 | -1 | -2 | -3): string {
+    return moment().tz(data.getSecrets().OWNER_TIMEZONE).add(dayOffset, "days").format("YYYY_MM_DD");
+}
+
+const dayLengthTodaySite = 'https://api.sunrise-sunset.org/json?lat=38.7678465&lng=-9.1019198&date=today&tzid=Europe/Lisbon';
+const dayLengthTomorrowSite = 'https://api.sunrise-sunset.org/json?lat=38.7678465&lng=-9.1019198&date=tomorrow&tzid=Europe/Lisbon';
+
+export async function getDayLengthFromApi(when: "today" | "tomorrow"): Promise<data.Daytime | null> {
+    log(`querying day length api for '${when}'`);
+    const response = (await axios.get(when === "today" ? dayLengthTodaySite : dayLengthTomorrowSite))?.data;
+
+    if (!response || response.status !== "OK" || !response.results) {
+        throw new Error(`Got a bad api response:\n${JSON.stringify(response ?? {}, null, 2)}`);
+    }
+
+    // day_length: '10:04:29'
+    const sunriseSplit = response.results.sunrise?.split(":");
+    const sunsetSplit = response.results.sunset?.split(":");
+    const lengthSplit = response.results.day_length?.split(":");
+
+    return {
+        sunrise: sunriseSplit ? `${response.results.sunrise.includes("PM") ? Number(sunriseSplit[0]) + 12 : sunriseSplit[0]}:${sunriseSplit[1]}` : "--",
+        sunset: sunsetSplit ? `${response.results.sunset.includes("PM") ? Number(sunsetSplit[0]) + 12 : sunsetSplit[0]}:${sunsetSplit[1]}` : "--",
+        length: lengthSplit ? `${lengthSplit[0]}:${lengthSplit[1]}` : "--",
+    };
 }
 
 /**

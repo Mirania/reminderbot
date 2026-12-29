@@ -44,6 +44,12 @@ export type Secrets = {
     readonly HOUR_RATE: string;
 };
 
+export type Daytime = {
+    sunrise: string,
+    sunset: string,
+    length: string
+};
+
 export type Session = {
     bot: discord.Client,
     processId: string,
@@ -232,6 +238,14 @@ export function appendToLogHistory(line: string): void {
 
 export function getLogHistory(): string[] {
     return logHistory;
+}
+
+export async function saveDaytimeHistory(history: { [date: string]: Daytime }): Promise<void> {
+    await db.post("daytime/", history);
+}
+
+export async function getDaytimeHistory(): Promise<{ [date: string]: Daytime }> {
+    return await db.get("daytime/") ?? {};
 }
 
 export async function generateId(): Promise<number> {

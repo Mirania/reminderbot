@@ -3,13 +3,15 @@ import * as discord from 'discord.js';
 import * as handler from './handler';
 import * as data from './data';
 import * as utils from './utils';
-import * as pkg from '../package.json';
+import * as fs from 'fs';
 import moment = require("moment-timezone");
 
 if (process.argv[2] !== "fromSh") {
     console.log("Make sure to run this bot using 'bash runner.sh' instead.");
     process.exit(123);
 }
+
+const pkg = JSON.parse(fs.readFileSync("./package.json", { encoding: "utf-8" }) || "{}");
 
 const bot = new discord.Client({
     partials: ["MESSAGE", "CHANNEL"],

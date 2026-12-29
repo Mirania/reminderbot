@@ -34,7 +34,8 @@ export function help(message: discord.Message, args: string[]): void {
             .addField(cmds("redeploy"), "Redeploys a bot instance using the latest changes.")
             .addField(cmds("split"), "Split a number proportionally between months.")
             .addField(cmds("conv", "convert"), "Time <-> money conversion.")
-            .addField(cmds("drop", "droprate"), "Chance of getting x drops in y kills.");
+            .addField(cmds("drop", "droprate"), "Chance of getting x drops in y kills.")
+            .addField(cmds("daytime", "daylight", "sunlight", "day", "sun"), "Check daytime stats.");
     } else {
         embed.setTitle(`Here's what I can do! Type \`${cmds("help")} hidden\` for some secret commands.`)
             .addField(cmds("r", "reminder"), "Set a reminder.")

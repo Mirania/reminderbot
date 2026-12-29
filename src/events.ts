@@ -4,6 +4,7 @@ import * as data from "./data";
 import { self } from "./data";
 import moment = require("moment-timezone");
 import { BatteryStatus, getBatteryStatus } from './battery';
+import { getDayLengthCacheKey } from './utils';
 
 export async function announceReminders(): Promise<void> {
     const reminders = data.getReminders();
@@ -109,4 +110,28 @@ export async function checkBattery(): Promise<void> {
     }
 
     await utils.send(channel, `${utils.mentionRole(data.getSecrets().REMINDER_ROLE)} battery is low (**${status.percentage}%**)! Should charge phone.`, bot);
+}
+
+export async function checkDaytime(): Promise<void> {
+    const daytimeCache = await data.getDaytimeHistory();
+
+    if (daytimeCache[getDayLengthCacheKey(0)] && daytimeCache[getDayLengthCacheKey(1)]) {
+        // already known
+        return;
+    }
+
+    try {
+        const updatedCache = {
+            [getDayLengthCacheKey(-3)]: daytimeCache[getDayLengthCacheKey(-3)] ?? null,
+            [getDayLengthCacheKey(-2)]: daytimeCache[getDayLengthCacheKey(-2)] ?? null,
+            [getDayLengthCacheKey(-1)]: daytimeCache[getDayLengthCacheKey(-1)] ?? null,
+            [getDayLengthCacheKey(0)]: daytimeCache[getDayLengthCacheKey(0)] ?? await utils.getDayLengthFromApi("today") ?? null,
+            [getDayLengthCacheKey(1)]: daytimeCache[getDayLengthCacheKey(1)] ?? await utils.getDayLengthFromApi("tomorrow") ?? null
+        };
+        data.saveDaytimeHistory(updatedCache);
+        utils.log("updated the daytime cache.");
+    } catch (e) {
+        utils.log(`Failed to query day length: ${e}`);
+        return;
+    }
 }

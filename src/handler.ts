@@ -11,7 +11,8 @@ import { isAsleep } from "./data";
 type CommandFunction = (message: discord.Message, args?: string[]) => void | Promise<void>;
 
 const commandList: { [name: string]: CommandFunction } = { ...reminders, ...meta};
-const checkBatteryIntervalMs = utils.minutes(60);
+const checkBatteryIntervalMs = utils.hours(1);
+const checkDaytimeIntervalMs = utils.hours(7);
 
 export function handleCommand(message: discord.Message): void {
     const content = message.content.match(/(?:\n)?[^\s]*/g).filter(item => item !== ""); // splits by space and newline, preserves newlines
@@ -32,6 +33,7 @@ export function handleCommand(message: discord.Message): void {
 export function handleEvents(): void {
     announceReminders();
     setInterval(() => checkBattery(), checkBatteryIntervalMs);
+    setInterval(() => checkDaytime(), checkDaytimeIntervalMs);
 }
 
 export async function announceReminders(): Promise<void> {
@@ -80,4 +82,14 @@ function checkBattery(): void {
 
     utils.log("periodic battery check");
     events.checkBattery();
+}
+
+function checkDaytime(): void {
+    if (isAsleep()) {
+        utils.log("ignoring daytime as we're asleep.");
+        return;
+    }
+
+    utils.log("periodic daytime check");
+    events.checkDaytime();
 }
